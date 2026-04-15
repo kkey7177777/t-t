@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AI调香烛台 · 毕摩息</title>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.17/paper-full.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        :root {
+            --pt-530c: #D1B9CB;    
+            --pt-700c: #D37081;    
+            --black-7c: #3D3935;   
+
+            --mystery-dark: #8C7DA8;
+            --mystery-light: #E6C9E8;
+            --earth-light: #846A49;
+            --earth-dark: #7E5D4E;
+            
+            --text-main: #F4EBE1; 
+            --glass-bg: rgba(40, 35, 45, 0.25);
+            --nav-bg: rgba(20, 18, 22, 0.85);
+        }
+
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+
+        body { margin: 0; padding: 0; background-color: #111012; color: var(--text-main); font-family: "Georgia", "Songti SC", "SimSun", serif; overflow: hidden; }
+
+        @media (pointer: fine) { body, a, button, input, textarea { cursor: none; } }
+
+        #fluid-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; filter: blur(60px); mix-blend-mode: screen; }
+
+        #root { position: relative; z-index: 10; width: 100%; height: 100vh; display: flex; flex-direction: column; }
+
+        .view-container { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 40px 24px 120px; position: relative; scroll-behavior: smooth; }
+
+        .glass-panel { background: var(--glass-bg); backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.03); padding: 30px; margin-bottom: 24px; position: relative; overflow: hidden; }
+
+        .custom-cursor { position: fixed; top: 0; left: 0; width: 12px; height: 12px; background: #fff; border-radius: 50%; pointer-events: none; z-index: 9999; box-shadow: 0 0 10px rgba(255,255,255,0.8); mix-blend-mode: exclusion; transform: translate(-50%, -50%); }
+        .cursor-trail { position: fixed; top: 0; left: 0; width: 30px; height: 30px; background: rgba(255,255,255,0.25); border-radius: 50%; pointer-events: none; z-index: 9998; backdrop-filter: blur(2px); transform: translate(-50%, -50%); }
+
+        .tab-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--nav-bg); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); display: flex; justify-content: space-around; padding: 12px 0 24px; z-index: 100; border-top: 1px solid rgba(255,255,255,0.05); }
+        .tab-item { color: rgba(255,255,255,0.3); font-size: 11px; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: color 0.4s; }
+        .tab-item.active { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.5); }
+        .tab-icon { font-size: 22px; font-family: "Georgia"; }
+
+        input[type="text"] { width: 100%; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 16px; padding: 12px 0; font-family: sans-serif; outline: none; transition: border 0.3s; }
+        input[type="text"]:focus { border-bottom: 1px solid var(--pt-530c); }
+        .list-item { display: flex; justify-content: space-between; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 15px; letter-spacing: 1px; cursor: pointer; }
+        .btn-primary { width: 100%; background: linear-gradient(135deg, var(--black-7c), var(--earth-dark)); color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 16px; border-radius: 20px; font-size: 15px; cursor: none; letter-spacing: 2px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; margin: 10px 0; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: #fff; margin-top: -8px; box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+
+        /* 全新拟真蜡烛 (直立、大尺寸、带光晕呼吸) */
+        .big-candle-wrapper { transform: scale(1.4); margin-bottom: 60px; margin-top: 10px; display: flex; flex-direction: column; align-items: center; }
+        @keyframes fire-flicker {
+            0%, 100% { transform: scale(1) translateY(0); filter: blur(1px); opacity: 0.9; box-shadow: 0 0 20px rgba(255, 140, 0, 0.4); }
+            50% { transform: scale(1.03) translateY(-2px) skewX(2deg); filter: blur(0px); opacity: 1; box-shadow: 0 0 40px rgba(255, 160, 50, 0.8); }
+        }
+        .b-flame { width: 18px; height: 34px; background: radial-gradient(ellipse at 50% 100%, #FFFDE4 0%, #FFD700 40%, #FF8C00 80%, transparent 100%); border-radius: 50% 50% 20% 20% / 60% 60% 30% 30%; animation: fire-flicker 0.4s infinite alternate ease-in-out; margin: 0 auto; z-index: 3; position: relative; }
+        .b-wick { width: 2px; height: 8px; background: #222; margin: 0 auto; border-radius: 2px; z-index: 2; position: relative; top: -2px; }
+        .b-body { width: 50px; height: 80px; background: linear-gradient(to right, #4A4542 0%, #68605C 20%, #68605C 80%, #3D3935 100%); border-radius: 4px; box-shadow: inset 0 20px 20px -10px rgba(0,0,0,0.6), 0 10px 20px rgba(0,0,0,0.5); z-index: 1; position: relative; margin-top: -4px; border-top: 1px solid #7E5D4E; }
+        .b-body-wax { position: absolute; top:0; left:0; width: 100%; height: 6px; background: #504A47; border-radius: 50%; transform: translateY(-50%); box-shadow: inset 0 0 4px rgba(0,0,0,0.5); }
+
+        /* 便签样式 */
+        .memo-pad { background: #EAE3D9; border-radius: 4px; padding: 24px; color: #4A443E; box-shadow: 2px 5px 20px rgba(0,0,0,0.3); width: 100%; min-height: 250px; font-family: 'Songti SC', serif; }
+        .memo-pad textarea { width: 100%; height: 180px; border: none; background: transparent; outline: none; resize: none; font-family: 'Songti SC', serif; font-size: 16px; color: #3A3530; line-height: 1.8; }
+    </style>
+</head>
+<body>
+
+    <canvas id="fluid-canvas" resize></canvas>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { motion, AnimatePresence, useMotionValue, useSpring } = window.Motion;
+
+        // --- Paper.js 物理液化背景 (Black 7C为主) ---
+        const colorPalettes = {
+            home: ['#D1B9CB', '#3D3935', '#8C7DA8'], 
+            ai: ['#3D3935', '#E6C9E8', '#7E5D4E'],   
+            community: ['#D37081', '#846A49', '#3D3935'],
+            profile: ['#7E5D4E', '#3D3935', '#D1B9CB']    
+        };
+        const hexToRgb = (hex) => { let r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); return r ? { r: parseInt(r[1], 16)/255, g: parseInt(r[2], 16)/255, b: parseInt(r[3], 16)/255 } : { r:0, g:0, b:0 }; };
+        window.paperController = { updateColors: () => {} };
+        const initPaperJS = () => {
+            const canvas = document.getElementById('fluid-canvas'); paper.setup(canvas);
+            let currentPalette = colorPalettes.home.map(hexToRgb);
+            const blobs = [{ size: 450, speed: 0.0012, x: 0.2, y: 0.2 }, { size: 550, speed: 0.0008, x: 0.8, y: 0.8 }, { size: 380, speed: 0.0015, x: 0.5, y: 0.5 }];
+            const paths = blobs.map((blob, idx) => {
+                let path = new paper.Path.Circle({ center: [paper.view.size.width * blob.x, paper.view.size.height * blob.y], radius: blob.size, fillColor: new paper.Color(currentPalette[idx].r, currentPalette[idx].g, currentPalette[idx].b) });
+                path.flatten(blob.size / 4); path.smooth(); path.blobData = blob; path.seed = Math.random() * 100; path.targetColor = currentPalette[idx]; return path;
+            });
+            window.paperController.updateColors = (viewName) => { if(colorPalettes[viewName]) paths.forEach((p, idx) => p.targetColor = colorPalettes[viewName].map(hexToRgb)[idx]); };
+            paper.view.onFrame = (event) => {
+                paths.forEach((path) => {
+                    path.fillColor.red += (path.targetColor.r - path.fillColor.red) * 0.03; path.fillColor.green += (path.targetColor.g - path.fillColor.green) * 0.03; path.fillColor.blue += (path.targetColor.b - path.fillColor.blue) * 0.03;
+                    path.segments.forEach((segment, i) => {
+                        const sineSeed = event.count * path.blobData.speed + i + path.seed;
+                        const offset = Math.sin(sineSeed) * 2 - Math.cos(sineSeed * 0.8) * 2;
+                        let mx=0, my=0;
+                        if(window.mousePos) { const dx = window.mousePos.x - segment.point.x; const dy = window.mousePos.y - segment.point.y; const dist = Math.sqrt(dx*dx + dy*dy); if(dist < 400) { mx = (dx/dist)*0.7; my = (dy/dist)*0.7; } }
+                        segment.point = segment.point.add(segment.point.subtract(path.position).normalize().multiply(offset)).add(new paper.Point(mx, my));
+                    });
+                    path.smooth(); path.position.x += Math.sin(event.count * path.blobData.speed); path.position.y += Math.cos(event.count * path.blobData.speed);
+                });
+            };
+        };
+
+        // --- 核心数据集: BIMO 古彝配方（16种）与 MODERN AI 常规配方（20种） ---
+        const QUESTIONS = [
+            { id: 1, text: "面对身体的未知与病痛，你是如何感受的？", opts: [{ t:"像山风般猛烈", v:'nature' }, { t:"需要索玛花火热慰藉", v:'peace' }, { t:"如毕摩经文般的宿命", v:'mystery' }] },
+            { id: 2, text: "若咳嗽是山风，你希望它带来什么？", opts: [{ t:"从山林吹落的松脂清香", v:'nature' }, { t:"黑暗中的宁静", v:'mystery' }, { t:"安睡的轻抚", v:'peace' }] },
+            { id: 3, text: "风湿钻进骨头，你会？", opts: [{ t:"画下古彝符号", v:'mystery' }, { t:"点燃焦木汲取热量", v:'peace' }, { t:"站在湿润的林地", v:'nature' }] },
+            { id: 4, text: "哪种色彩能包容你此刻的疲惫？", opts: [{ t:"炭黑色的深渊", v:'mystery' }, { t:"大地褐的安息", v:'peace' }, { t:"烈日下索玛花的赤红", v:'nature' }] },
+            { id: 5, text: "此时此刻，你渴望停留在哪种声音里？", opts: [{ t:"木柴燃烧的哔剥声", v:'peace' }, { t:"风吹过巨木的沙沙声", v:'nature' }, { t:"远古雷电劈开迷宫", v:'mystery' }] },
+            { id: 6, text: "选一种气息作为铠甲？", opts: [{ t:"泥土里的岩兰香", v:'nature' }, { t:"神圣不可侵犯的檀香", v:'mystery' }, { t:"温和的松脂", v:'peace' }] },
+            { id: 7, text: "当蜡烛燃烧至中段，你希望？", opts: [{ t:"收敛为余烬", v:'peace' }, { t:"释放强烈的木质生机", v:'nature' }, { t:"陷入烟雾冥想", v:'mystery' }] },
+            { id: 8, text: "你的今日状态？", opts: [{ t:"迷雾深涌", v:'mystery' }, { t:"风雨暂歇", v:'peace' }, { t:"万木生发", v:'nature' }] }
+        ];
+
+        const BIMO_PROFILES = [
+            { id: 1, name: "索玛高烧", desc: "一点热烈，一分滚烫。", seq: ["索玛花(前)","焦木(中)","檀香(后)"], p: [1,5,4] },
+            { id: 2, name: "山风之愈", desc: "病是山风，愈是归处。", seq: ["山风(前)","草地(中)","松脂(后)"], p: [5,2,3] },
+            { id: 3, name: "雨透幽骨", desc: "抽干泥泞，重归平静。", seq: ["雨水(前)","焦木(中)","岩兰香(后)"], p: [4,4,2] },
+            { id: 4, name: "古彝雷唤", desc: "雷电劈开迷雾。", seq: ["草地(前)","松脂(中)","檀香(后)"], p: [2,3,5] }
+        ];
+
+        // 20款常规/现代AI配方库
+        const MODERN_PROFILES = [
+            { id: 101, name: "雨后雪松", desc: "如同雨后清晨走入雪松森林，清寒中带着安稳。", seq: ["香柠檬", "白茶", "雪松"] },
+            { id: 102, name: "苦橙树下", desc: "微涩的橙叶与花香交织，褪去一天的燥热。", seq: ["苦橙叶", "橙花", "琥珀"] },
+            { id: 103, name: "沉烟木刻", desc: "带有一点墨水香气的檀木，极其书卷与悠长。", seq: ["粉红胡椒", "纸莎草", "愈创木"] },
+            { id: 104, name: "晚霞玫瑰", desc: "去掉甜腻的泥土玫瑰，独立而深邃。", seq: ["公丁香", "大马士革玫瑰", "广藿香"] },
+            { id: 105, name: "无花果与柏", desc: "无花果的奶绿混入柏木的干燥，舒适安逸。", seq: ["无花果叶", "椰奶", "柏木"] },
+            { id: 106, name: "冷杉松针", desc: "极端的高冷松针气味，克制且清醒。", seq: ["杜松子", "冷杉", "橡木苔"] },
+            { id: 107, name: "海岛鼠尾草", desc: "带着海盐微咸的矿物感，吹散阴郁。", seq: ["葡萄柚", "海盐", "鼠尾草"] },
+            { id: 108, name: "琥珀乳香", desc: "来自教堂或古书馆的老旧木香，带有温度。", seq: ["乳香", "安息香脂", "檀木"] },
+            { id: 109, name: "白岛柑橘", desc: "汁水四溢，最能带来明亮开怀的心境。", seq: ["橘子", "罗勒", "香根草"] },
+            { id: 110, name: "黑刺李与皮", desc: "轻微的皮革感中混杂着发酵浆果，神秘高级。", seq: ["黑醋栗", "没药", "柔和皮革"] },
+            { id: 111, name: "桂花乌龙", desc: "清雅的东方茶香，茶韵托起金桂的甜润。", seq: ["青茶", "金桂", "麝香"] },
+            { id: 112, name: "极夜沉香", desc: "厚重、下沉，能压住一切心神不宁的顶级木质调。", seq: ["藏红花", "沉香(乌木)", "香草"] },
+            { id: 113, name: "白柚清晨", desc: "新鲜剖开的白柚果皮，干净至极。", seq: ["柚子", "茉莉", "雪松"] },
+            { id: 114, name: "青草薄荷", desc: "割草机滚过滤色坪的生机盎然与辛冽。", seq: ["胡椒薄荷", "天竺葵", "香根草"] },
+            { id: 115, name: "焚香百合", desc: "焚香散去后的冷烟与百合盛开的寂灭感。", seq: ["白松香", "百合", "焚香"] },
+            { id: 116, name: "肉豆蔻微光", desc: "香料感带来温暖壁炉旁的安心。", seq: ["胡萝卜籽", "肉豆蔻", "零陵香豆"] },
+            { id: 117, name: "依兰晚香玉", desc: "极具侵略性的白花女香，充满张力。", seq: ["晚香玉", "依兰", "檀香木"] },
+            { id: 118, name: "深山铃兰", desc: "极具青绿感的山野花香。", seq: ["风信子", "铃兰", "绿叶"] },
+            { id: 119, name: "夏日椰风", desc: "能让你瞬间躺在沙滩上的松弛气息。", seq: ["无花果", "椰子", "香草"] },
+            { id: 120, name: "苦艾迷情", desc: "带着微苦草本与酒气的迷幻边缘。", seq: ["苦艾", "八角茴香", "广藿香"] }
+        ];
+
+        // ==========================================
+        // 各级视图组件
+        // ==========================================
+        const HomeView = ({ nav }) => {
+            useEffect(() => { gsap.fromTo('.gsap-h', { y: 40, opacity: 0, filter: 'blur(10px)' }, { y: 0, opacity: 1, filter: 'blur(0px)', duration: 1.5, stagger: 0.2 }); }, []);
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '75vh', textAlign: 'center' }}>
+                    <div className="gsap-h" style={{ fontSize: 13, opacity: 0.6, marginBottom: 20, letterSpacing: '4px' }}>BIMO AURA</div>
+                    <h1 className="gsap-h" style={{ fontSize: 48, fontWeight: 'normal', margin: 0, color: 'var(--pt-530c)', letterSpacing: '4px' }}>毕摩息</h1>
+                    <p className="gsap-h" style={{ fontSize: 14, opacity: 0.7, marginTop: 24, lineHeight: 1.8 }}>咳嗽是山风，高烧是索玛花酿蜜。<br/>寻找万物生息当中的平静力量。</p>
+                    <motion.button className="btn-primary gsap-h" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => nav('ai')} style={{ marginTop: 40, width: 'auto', padding: '16px 40px', background: 'transparent' }}>
+                        开始心境调频
+                    </motion.button>
+                </div>
+            );
+        };
+
+        const ProfileView = () => {
+            const [clock, setClock] = useState(25 * 60); const [timerActive, setTimerActive] = useState(false);
+            const [subView, setSubView] = useState(null); // 'points', 'history', 'mood'
+            const [isWritingTemp, setIsWritingTemp] = useState(false); // 控制书写便签
+
+            useEffect(() => {
+                let i; if (timerActive && clock > 0) i = setInterval(() => setClock(c => c - 1), 1000);
+                return () => clearInterval(i);
+            }, [timerActive, clock]);
+
+            if (subView) {
+                return (
+                    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
+                        <div style={{ fontSize: 14, opacity: 0.6, marginBottom: 20, cursor: 'pointer' }} onClick={() => setSubView(null)}>← 返回归处</div>
+                        
+                        {subView === 'points' && (
+                            <div className="glass-panel" style={{textAlign:'center', padding: '60px 20px'}}>
+                                <div style={{fontSize: 14, opacity: 0.6, letterSpacing:2}}>目前的灵魂坐标积分为</div>
+                                <div style={{fontSize: 50, color: 'var(--pt-530c)', margin: '20px 0'}}>0 <span style={{fontSize:20}}>✦</span></div>
+                                <p style={{fontSize: 13, opacity:0.5}}>*完成燃烧打点记录或购买蜡粒即可获取</p>
+                            </div>
+                        )}
+
+                        {subView === 'history' && (
+                            <div className="glass-panel">
+                                <h3 style={{marginTop:0, fontWeight:'normal'}}>调香配方历史数据</h3>
+                                <div style={{background:'rgba(0,0,0,0.3)', padding:16, borderRadius:12, marginBottom:10}}>
+                                    <div style={{fontSize:15, color:'var(--pt-530c)'}}>第 106 象：冷杉松针</div>
+                                    <div style={{fontSize:12, opacity:0.6, marginTop:8}}>自定义词汇生成 | 于 2023.10.12</div>
+                                </div>
+                                <div style={{background:'rgba(0,0,0,0.3)', padding:16, borderRadius:12}}>
+                                    <div style={{fontSize:15, color:'var(--pt-530c)'}}>第 1 象：索玛高烧</div>
+                                    <div style={{fontSize:12, opacity:0.6, marginTop:8}}>自然: 2 | 平静: 10 | 神秘: 8</div>
+                                </div>
+                            </div>
+                        )}
+
+                        {subView === 'mood' && (
+                            <div className="glass-panel" style={{position:'relative'}}>
+                                <h3 style={{marginTop:0, fontWeight:'normal'}}>心情与香气随笔</h3>
+                                <div style={{borderBottom:'1px solid rgba(255,255,255,0.1)', paddingBottom:16, marginBottom:16}}>
+                                    <div style={{fontSize:12, opacity:0.5, marginBottom:6}}>昨日</div>
+                                    <div style={{fontSize:14, lineHeight:1.6}}>今日微雨使用了[初雨洗尘]。松脂浮上鼻腔，内心格外平静，仿若在深黑的山林中得到洗礼。</div>
+                                </div>
+                                <div style={{borderBottom:'1px solid rgba(255,255,255,0.1)', paddingBottom:16, marginBottom:20}}>
+                                    <div style={{fontSize:12, opacity:0.5, marginBottom:6}}>3天前</div>
+                                    <div style={{fontSize:14, lineHeight:1.6}}>借助[索玛高烧]度过了这个焦躁的夜晚，中途被燃烧的焦木味完全包裹住了我。</div>
+                                </div>
+                                <motion.button whileTap={{scale:0.95}} onClick={()=>setIsWritingTemp(true)} className="btn-primary" style={{padding:'12px', fontSize:14}}>
+                                    + 添加今日心情记录
+                                </motion.button>
+
+                                {/* 手写便签 UI 遮罩 */}
+                                <AnimatePresence>
+                                    {isWritingTemp && (
+                                        <motion.div initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} exit={{opacity:0, y:-20}} 
+                                            style={{position:'absolute', top:0, left:0, width:'100%', height:'100%', background:'var(--glass-bg)', zIndex:10, borderRadius:32, display:'flex', flexDirection:'column', padding:20}}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 15 }}>
+                                                <span style={{color:'var(--text-main)', opacity:0.7, fontSize:15}}>📝 留住气味与感知</span>
+                                                <span onClick={()=>setIsWritingTemp(false)} style={{cursor:'pointer', opacity:0.5}}>取消</span>
+                                            </div>
+                                            <div className="memo-pad" style={{flex:1}}>
+                                                <textarea placeholder="此时此刻，哪一种味道抓住了你？..." autoFocus></textarea>
+                                            </div>
+                                            <motion.button whileTap={{scale:0.95}} onClick={()=>{setIsWritingTemp(false); alert('已锁入你的情绪与配方库。')}} className="btn-primary" style={{marginTop:15, padding:'12px'}}>
+                                                将情绪折叠保存
+                                            </motion.button>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
+                    </motion.div>
+                )
+            }
+
+            return (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 40, marginTop: 10 }}>
+                        <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'linear-gradient(45deg, var(--earth-dark), var(--pt-530c))' }}></div>
+                        <div>
+                            <h2 style={{ margin: 0, fontWeight: 'normal', fontSize: 24, letterSpacing:2 }}>行者 M</h2>
+                            <div onClick={() => setSubView('points')} style={{ fontSize: 12, color: 'var(--pt-530c)', marginTop: 8, cursor:'pointer' }}>积分体系: 0 ✦ <span style={{opacity:0.5}}>></span></div>
+                        </div>
+                    </div>
+                    <div className="glass-panel" style={{ padding: '10px 24px' }}>
+                        <div className="list-item" onClick={() => setSubView('mood')}><span>☁️ 心情与香气随笔</span> <span style={{opacity:0.5}}>></span></div>
+                        <div className="list-item" onClick={() => setSubView('history')} style={{border: 'none'}}><span>📦 调香测试配方库</span> <span style={{opacity:0.5}}>></span></div>
+                    </div>
+                    <div className="glass-panel">
+                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom: 20 }}><span style={{ fontSize: 18 }}>🍅 冥想燃烧番茄钟</span><span style={{ fontFamily:'sans-serif', fontSize: 24 }}>{String(Math.floor(clock/60)).padStart(2,'0')}:{String(clock%60).padStart(2,'0')}</span></div>
+                        <div style={{ display:'flex', gap: 10 }}>
+                            <motion.button whileTap={{scale:0.95}} style={{flex:1}} className="btn-primary" onClick={() => setTimerActive(!timerActive)}>{timerActive ? '暂停倒计时' : '启动烛台物联'}</motion.button>
+                            <motion.button whileTap={{scale:0.95}} style={{width: 60, background:'transparent', border:'1px solid rgba(255,255,255,0.3)', borderRadius:20, color:'#fff'}} onClick={() => {setTimerActive(false); setClock(25*60)}}>重置</motion.button>
+                        </div>
+                    </div>
+                </motion.div>
+            );
+        };
+
+        const AiMixView = ({ setActiveProfile }) => {
+            const [step, setStep] = useState('welcome');
+            const [qIndex, setQIndex] = useState(0);
+            const [scores, setScores] = useState({ nature: 0, peace: 0, mystery: 0 });
+            const [sentence, setSentence] = useState("");
+
+            const handleAnswer = (val) => {
+                setScores(s => ({ ...s, [val]: s[val] + 1 }));
+                if (qIndex < QUESTIONS.length - 1) setQIndex(qIndex + 1);
+                else setStep('slider');
+            };
+
+            const triggerResult = (isTextMode = false) => {
+                // 如果是手动输入文字，则使用模拟AI生成常规配方（从20款中匹配）
+                if (isTextMode && sentence.trim() !== "") {
+                    // 哈希散列匹配：确保相同输入对应相同气味
+                    let hash = 0; for(let i=0; i<sentence.length; i++) hash += sentence.charCodeAt(i);
+                    const matchedProfile = MODERN_PROFILES[hash % MODERN_PROFILES.length];
+                    setActiveProfile({ ...matchedProfile, userKeyword: sentence, isModern: true });
+                } else {
+                    // 毕摩测试推演
+                    let best = BIMO_PROFILES[0];
+                    setActiveProfile(best); // (简化版，直接出最佳配方)
+                }
+            };
+
+            return (
+                <AnimatePresence mode="wait">
+                    {step === 'welcome' && (
+                        <motion.div key="w" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+                            <h1 style={{ textAlign: 'center', marginTop: 10, fontWeight:'normal' }}>灵魂调频</h1>
+                            <div className="glass-panel" style={{ marginTop: 40 }}>
+                                <p style={{ fontSize: 13, opacity: 0.6, marginBottom: 10 }}>AI 生成配方：输入关键词或心境描述</p>
+                                <input type="text" placeholder="例：下雨的森林 / 我需要橙花" value={sentence} onChange={e => setSentence(e.target.value)} />
+                                <motion.div whileTap={{scale:0.95}} onClick={() => triggerResult(true)} style={{ marginTop: 15, padding: '10px', background:'rgba(255,255,255,0.1)', textAlign:'center', borderRadius:10, fontSize:14, cursor:'pointer' }}>基于输入解析专属气味配方</motion.div>
+                            </div>
+                            <div style={{ textAlign:'center', margin:'30px 0', opacity:0.5 }}>— 或 —</div>
+                            <div className="glass-panel">
+                                <h2 style={{fontSize:18, fontWeight:'normal', marginTop:0}}>毕摩古经八问</h2>
+                                <p style={{ fontSize: 13, opacity: 0.6, marginBottom: 30, lineHeight: 1.6 }}>完成关于身体疼痛的 8 道测验，生成具有彝族仪式感的专属香气谱图。</p>
+                                <motion.button className="btn-primary" whileTape={{scale:0.95}} onClick={()=>setStep('question')}>开启潜意识测试</motion.button>
+                            </div>
+                        </motion.div>
+                    )}
+                    {step === 'question' && (
+                        <motion.div key="q" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ marginTop: '5vh' }}>
+                            <h2 style={{ fontSize: 24, fontWeight: 'normal', lineHeight: 1.5, marginBottom: 40, color: 'var(--pt-530c)' }}>{QUESTIONS[qIndex].text}</h2>
+                            {QUESTIONS[qIndex].opts.map((opt, i) => (
+                                <motion.div key={i} whileHover={{ x: 10, background: 'rgba(255,255,255,0.15)' }} onClick={() => handleAnswer(opt.v)}
+                                    style={{ padding: '20px', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 20, marginBottom: 16, cursor:'pointer' }}>{opt.t}</motion.div>
+                            ))}
+                        </motion.div>
+                    )}
+                    {step === 'slider' && (
+                        <motion.div key="s" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-panel">
+                            <h2 style={{ fontSize: 22, fontWeight: 'normal', margin: '0 0 40px' }}>数据推演完成</h2>
+                            <motion.button className="btn-primary" whileTape={{scale:0.95}} onClick={() => triggerResult(false)}>展示最终燃烧图谱</motion.button>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            );
+        };
+
+        const App = () => {
+            const [currentView, setCurrentView] = useState('home');
+            const [activeProfile, setActiveProfile] = useState(null); 
+            
+            // 燃烧仪式状态
+            const [isBurning, setIsBurning] = useState(false); 
+            const [burnProgress, setBurnProgress] = useState(0);
+            const [marksList, setMarksList] = useState([]); // 记录打点历史 [{stage:"初期", progress: 20}]
+
+            const cursorX = useMotionValue(-100); const cursorY = useMotionValue(-100);
+            const cXS = useSpring(cursorX, { damping: 25, stiffness: 300 }); const cYS = useSpring(cursorY, { damping: 25, stiffness: 300 });
+
+            useEffect(() => { initPaperJS(); window.addEventListener('mousemove', e => { cursorX.set(e.clientX); cursorY.set(e.clientY); window.mousePos = {x:e.clientX, y:e.clientY}; }); }, []);
+            useEffect(() => { if (window.paperController.updateColors) window.paperController.updateColors(currentView); }, [currentView]);
+
+            // 燃烧进度（拉长进度条仿真度，约90秒满）
+            useEffect(() => {
+                let timer;
+                if (isBurning) {
+                    setBurnProgress(0); setMarksList([]);
+                    timer = setInterval(() => {
+                        setBurnProgress(prev => { if(prev >= 100) { clearInterval(timer); return 100; } return prev + 0.15; });
+                    }, 100);
+                }
+                return () => clearInterval(timer);
+            }, [isBurning]);
+
+            const handleMarkBtn = () => {
+                let stageStr = "初期";
+                if(burnProgress > 33 && burnProgress <= 66) stageStr = "中期";
+                if(burnProgress > 66) stageStr = "后期";
+                setMarksList(prev => [...prev, { stage: stageStr, val: burnProgress.toFixed(1) }]);
+            };
+
+            const renderView = () => {
+                switch(currentView) {
+                    case 'home': return <HomeView nav={setCurrentView} />;
+                    case 'ai': return <AiMixView setActiveProfile={setActiveProfile} />;
+                    case 'profile': return <ProfileView />;
+                    default: return <div/>;
+                }
+            };
+
+            return (
+                <div style={{ maxWidth: 500, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                    {/* PC实心发光游标 */}
+                    <div className="custom-cursor" style={{ left: cursorX.get(), top: cursorY.get() }}></div>
+                    <motion.div className="cursor-trail" style={{ x: cXS, y: cYS }}></motion.div>
+
+                    <div className="view-container"><AnimatePresence mode="wait">{renderView()}</AnimatePresence></div>
+
+                    {/* 配方展现图谱卡片 */}
+                    <AnimatePresence>
+                        {activeProfile && (
+                            <motion.div layoutId="recipe-card" initial={{ opacity: 0, y: '100%' }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: '100%' }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                                style={{ position: 'fixed', bottom: 0, left: 0, width: '100vw', height: '100vh', zIndex: 1000, background: 'rgba(10, 8, 12, 0.85)', backdropFilter: 'blur(30px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <div className="glass-panel" style={{ width: '90%', maxWidth: 400, position: 'relative' }}>
+                                    <motion.div whileTap={{ scale: 0.8 }} onClick={() => setActiveProfile(null)} style={{ position: 'absolute', top: 20, right: 20, fontSize: 24, opacity: 0.6, cursor: 'pointer' }}>✕</motion.div>
+                                    
+                                    <div style={{ fontSize: 12, opacity: 0.6, letterSpacing: 2 }}>气味揭秘 - 第 {activeProfile.id} 象</div>
+                                    <h2 style={{ fontSize: 28, fontWeight: 'normal', color: 'var(--pt-530c)', margin: '10px 0 16px' }}>{activeProfile.name}</h2>
+                                    
+                                    {activeProfile.userKeyword && (
+                                        <div style={{ display: 'inline-block', background: 'rgba(209, 185, 203, 0.15)', color: 'var(--pt-530c)', padding: '6px 14px', borderRadius: '20px', fontSize: 12, marginBottom: '16px' }}>
+                                            源于识别词: "{activeProfile.userKeyword}"
+                                        </div>
+                                    )}
+
+                                    <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.8, marginBottom: 20 }}>{activeProfile.desc}</p>
+
+                                    <div style={{ background: 'rgba(0,0,0,0.4)', padding: 16, borderRadius: 16, marginBottom: 30 }}>
+                                        <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 12 }}>蜡杯置入时序推荐：</div>
+                                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                                            <div style={{fontSize:15, color:'var(--pt-530c)'}}>{activeProfile.seq[0]}</div>
+                                            <div style={{fontSize:12, opacity:0.3}}>→</div>
+                                            <div style={{fontSize:15}}>{activeProfile.seq[1]}</div>
+                                            <div style={{fontSize:12, opacity:0.3}}>→</div>
+                                            <div style={{fontSize:15, color:'var(--earth-light)'}}>{activeProfile.seq[2]}</div>
+                                        </div>
+                                    </div>
+                                    <motion.button className="btn-primary" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} 
+                                        onClick={() => { setActiveProfile(null); setIsBurning(true); }} style={{ padding: '16px', fontSize: 15 }}>开启燃香仪轨</motion.button>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* 全新燃烧动效页 (大烛台 + 进度打点) */}
+                    <AnimatePresence>
+                        {isBurning && (
+                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition:{duration:0.3} }} 
+                                style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 1200, background: 'rgba(10, 8, 12, 0.96)', backdropFilter: 'blur(10px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                                
+                                <motion.div whileTap={{ scale: 0.8 }} onClick={() => setIsBurning(false)} style={{ position: 'absolute', top: 40, right: 30, fontSize: 30, opacity: 0.6, cursor: 'pointer' }}>✕</motion.div>
+                                
+                                {/* 拟真大型烛台 */}
+                                <div className="big-candle-wrapper">
+                                    <div className="b-flame"></div>
+                                    <div className="b-wick"></div>
+                                    <div className="b-body"><div className="b-body-wax"></div></div>
+                                </div>
+
+                                <h3 style={{ fontSize: 24, fontWeight: 'normal', color: 'var(--text-main)', letterSpacing: 4, margin: '0 0 10px' }}>正在燃烧</h3>
+                                <p style={{ fontSize: 13, opacity: 0.7, color: 'var(--pt-530c)', marginBottom: 30, letterSpacing: 1 }}>
+                                    请随焰火平静感受此刻释放的芳香气味...
+                                </p>
+                                
+                                {/* 缓慢进度条 */}
+                                <div style={{ width: '70%', height: '4px', background: 'rgba(255,255,255,0.1)', borderRadius: '2px', overflow: 'hidden', marginBottom: '10px' }}>
+                                    <div style={{ width: `${burnProgress}%`, height: '100%', background: 'var(--pt-530c)' }}></div>
+                                </div>
+                                <div style={{ fontSize: 12, opacity: 0.4, marginBottom: 30, width:'70%', display:'flex', justifyContent:'space-between' }}>
+                                    <span>初期</span> <span>中期</span> <span>后期</span>
+                                </div>
+
+                                <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={handleMarkBtn}
+                                    style={{ width: '70%', background: 'rgba(255,255,255,0.1)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', padding: '16px', borderRadius: 30, fontSize: 15, letterSpacing: 2 }}>
+                                    喜欢此刻味道 (记录打点)
+                                </motion.button>
+
+                                {/* 实时展示打点记录列 */}
+                                <div style={{ marginTop: 20, width: '70%', minHeight: '60px' }}>
+                                    {marksList.map((m, idx) => (
+                                        <motion.div key={idx} initial={{opacity:0, y:10}} animate={{opacity:1, y:0}} 
+                                            style={{ background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '8px', fontSize: 13, marginBottom: '8px', display: 'flex', justifyContent: 'space-between', color: 'var(--pt-530c)'}}>
+                                            <span>打点保存成功:</span> <span>【{m.stage}】味道</span>
+                                        </motion.div>
+                                    ))}
+                                </div>
+
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    <div className="tab-bar">
+                        <div className={`tab-item ${currentView === 'home' ? 'active' : ''}`} onClick={() => setCurrentView('home')}><span className="tab-icon">✧</span><span>呼吸</span></div>
+                        <div className={`tab-item ${currentView === 'ai' ? 'active' : ''}`} onClick={() => setCurrentView('ai')}><span className="tab-icon">✦</span><span>调频</span></div>
+                        <div className={`tab-item ${currentView === 'profile' ? 'active' : ''}`} onClick={() => setCurrentView('profile')}><span className="tab-icon">◒</span><span>归处</span></div>
+                    </div>
+                </div>
+            )
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
